@@ -1,6 +1,7 @@
 package com.lucas.agendamento.infra.adapter.inbound.rest;
 
 import com.lucas.agendamento.core.dto.agendamento.AgendamentoOutput;
+import com.lucas.agendamento.core.dto.agendamento.MotivoCancelamentoInput;
 import com.lucas.agendamento.factory.AgendamentoFactory;
 import com.lucas.agendamento.infra.config.ClockTestConfig;
 import org.junit.jupiter.api.Test;
@@ -26,10 +27,8 @@ import java.util.Arrays;
 import static com.lucas.agendamento.core.domain.StatusAgendamento.AGENDADO;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -96,8 +95,42 @@ class AgendamentoControllerTest {
                 ()-> assertEquals(output.pacienteNome(), agendamentoCriado.pacienteNome()),
                 ()-> assertEquals(output.profissionalNome(), agendamentoCriado.profissionalNome()),
                 ()-> assertEquals(output.dataConsulta(), agendamentoCriado.dataConsulta()),
+                ()-> assertEquals(dataAgendamento, output.dataConsulta()),
                 ()-> assertEquals(dataAgendamento, agendamentoCriado.dataConsulta()),
                 ()-> assertEquals(output.status(), agendamentoCriado.status())
         );
+    }
+
+    @Test
+    @Transactional
+    void deveRetornarErroAoCancelarAgendamentoComMotivoVazio() throws Exception {
+        var agendamentoId = 1L;
+        var motivoCancelamento = new MotivoCancelamentoInput("");
+
+        mockMvc.perform(patch(BASE_URL+"/"+"{agendamentoId}"+"/cancelamento", agendamentoId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(mapper.writeValueAsString(motivoCancelamento)))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("Requisição invalida"))
+                .andExpect(jsonPath("$.instance").value("/api/agendamentos/1/cancelamento"))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.title").value("Requisição invalida"))
+                .andExpect(jsonPath("$['invalid-params'][0]['name']").value("motivo"))
+                .andExpect(jsonPath("$['invalid-params'][0]['reason']").exists())
+                .andExpect(jsonPath("$.timestamp").exists());
+
+        var listaAgendamentos = mockMvc.perform(get(BASE_URL))
+                .andExpect(status().isOk())
+                .andReturn();
+        var agendamentosBodyList = listaAgendamentos.getResponse().getContentAsString();
+        AgendamentoOutput[] agendamentos = mapper.readValue(agendamentosBodyList, AgendamentoOutput[].class);
+
+        var agendamentoRetornado = Arrays.stream(agendamentos)
+                .filter(agendamento -> agendamento.idAgendamento().equals(agendamentoId))
+                .findFirst()
+                .orElseThrow(()-> new AssertionError("Agendamento nao encontrado"));
+
+        assertEquals(AGENDADO, agendamentoRetornado.status());
     }
 }
