@@ -133,4 +133,24 @@ class AgendamentoControllerTest {
 
         assertEquals(AGENDADO, agendamentoRetornado.status());
     }
+
+    @Test
+    @Transactional
+    void deveRetornarErroAoCancelarAgendamentoInexistente() throws Exception{
+        var motivoCancelamento = new MotivoCancelamentoInput("Paciente solicitou cancelamento");
+        var idAgendamentoInexistente = 999L;
+
+        mockMvc.perform(patch(BASE_URL+"/"+"{agendamentoId}"+"/cancelamento", idAgendamentoInexistente)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(mapper.writeValueAsString(motivoCancelamento)))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("Agendamento id '"+idAgendamentoInexistente+"' nao encontrado"))
+                .andExpect(jsonPath("$.instance").value("/api/agendamentos/"+idAgendamentoInexistente+"/cancelamento"))
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.title").value("Regra de negócio violada"))
+                .andExpect(jsonPath("$.code").value("agendamento.agendamento-nao-encontrado"))
+                .andExpect(jsonPath("$.timestamp").exists())
+                .andExpect(jsonPath("$['invalid-params']").doesNotExist());
+    }
 }
