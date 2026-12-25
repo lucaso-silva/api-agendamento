@@ -25,6 +25,7 @@ import java.time.LocalDateTime;
 import java.util.Arrays;
 
 import static com.lucas.agendamento.core.domain.StatusAgendamento.AGENDADO;
+import static com.lucas.agendamento.core.domain.StatusAgendamento.CANCELADO;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -152,5 +153,39 @@ class AgendamentoControllerTest {
                 .andExpect(jsonPath("$.code").value("agendamento.agendamento-nao-encontrado"))
                 .andExpect(jsonPath("$.timestamp").exists())
                 .andExpect(jsonPath("$['invalid-params']").doesNotExist());
+    }
+
+    @Test
+    @Transactional
+    void deveRetornarErroAoCancelarAgendamentoJaCancelado() throws Exception{
+        var agendamentoCanceladoId = 2L; //conforme dados V2
+        var motivoCancelamento = new MotivoCancelamentoInput("Imprevisto medico");
+
+        mockMvc.perform(patch(BASE_URL+"/"+"{agendamentoCanceladoId}"+"/cancelamento", agendamentoCanceladoId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(motivoCancelamento)))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("Agendamento encontra-se cancelado"))
+                .andExpect(jsonPath("$.instance").value("/api/agendamentos/"+agendamentoCanceladoId+"/cancelamento"))
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.title").value("Operação inválida"))
+                .andExpect(jsonPath("$.code").value("agendamento.agendamento-cancelado"))
+                .andExpect(jsonPath("$.timestamp").exists())
+                .andExpect(jsonPath("$['invalid-params']").doesNotExist());
+
+        var listaAgendamentos = mockMvc.perform(get(BASE_URL))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        var agendamentosBodyList = listaAgendamentos.getResponse().getContentAsString();
+        AgendamentoOutput[] agendamentos = mapper.readValue(agendamentosBodyList, AgendamentoOutput[].class);
+
+        var agendamentoRetornado = Arrays.stream(agendamentos)
+                .filter(agendamento -> agendamento.idAgendamento().equals(agendamentoCanceladoId))
+                .findFirst()
+                .orElseThrow(()-> new AssertionError("Agendamento nao encontrado"));
+
+        assertEquals(CANCELADO, agendamentoRetornado.status());
     }
 }
