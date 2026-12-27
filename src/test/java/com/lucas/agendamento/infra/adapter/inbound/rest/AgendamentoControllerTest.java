@@ -160,14 +160,14 @@ class AgendamentoControllerTest {
     @Transactional
     void deveRetornarErroAoCriarAgendamentoComPacienteIdZeroOuNegativo(long pacienteId) throws Exception{
         var dataConsulta = LocalDateTime.now(clock).plusDays(15);
-        var novoAgengamentoInput = new NovoAgendamentoInput(pacienteId,
+        var novoAgendamentoInput = new NovoAgendamentoInput(pacienteId,
                 1L,
                 dataConsulta,
                 INICIAL);
 
     mockMvc.perform(post(BASE_URL)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content(mapper.writeValueAsString(novoAgengamentoInput)))
+                    .content(mapper.writeValueAsString(novoAgendamentoInput)))
             .andExpect(status().isBadRequest())
             .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
             .andExpect(jsonPath("$.detail").value("Requisição invalida"))
@@ -185,14 +185,14 @@ class AgendamentoControllerTest {
     @Transactional
     void deveRetornarErroAoCriarAgendamentoComProfissionalIdZeroOuNegativo(long profissionalId) throws Exception{
         var dataConsulta = LocalDateTime.now(clock).plusDays(15);
-        var novoAgengamentoInput = new NovoAgendamentoInput(1L,
+        var novoAgendamentoInput = new NovoAgendamentoInput(1L,
                 profissionalId,
                 dataConsulta,
                 INICIAL);
 
         mockMvc.perform(post(BASE_URL)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(mapper.writeValueAsString(novoAgengamentoInput)))
+                        .content(mapper.writeValueAsString(novoAgendamentoInput)))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.detail").value("Requisição invalida"))
@@ -256,6 +256,27 @@ class AgendamentoControllerTest {
                 .andExpect(jsonPath("$.code").value("agendamento.agendamento-nao-encontrado"))
                 .andExpect(jsonPath("$.timestamp").exists())
                 .andExpect(jsonPath("$['invalid-params']").doesNotExist());
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {0, -1})
+    @Transactional
+    void deveLancarErroAoCancelarAgendamentoComAgendamentoIdZeroOuNegativo(long agendamentoId) throws Exception{
+        var motivoCancelamento = new MotivoCancelamentoInput("Paciente solicitou cancelamento");
+
+        mockMvc.perform(patch(BASE_URL+"/{agendamentoId}"+"/cancelamento", agendamentoId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(motivoCancelamento)))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("Requisição invalida"))
+                .andExpect(jsonPath("$.instance").value("/api/agendamentos/"+agendamentoId+"/cancelamento"))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.title").value("Requisição invalida"))
+                .andExpect(jsonPath("$.['invalid-params'][0]['reason']").value("Agendamento Id deve ser maior que zero"))
+                .andExpect(jsonPath("$.['invalid-params'][0]['name']").value("agendamentoId"))
+                .andExpect(jsonPath("$.['invalid-params']").value(hasSize(1)))
+                .andExpect(jsonPath("$.timestamp").exists());
     }
 
     @Test
