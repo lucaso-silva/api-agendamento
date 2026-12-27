@@ -207,6 +207,74 @@ class AgendamentoControllerTest {
 
     @Test
     @Transactional
+    void deveCancelarAgendamentoComMotivoDe255Caracteres() throws Exception{
+        var motivoAte255Chars = "x".repeat(255);
+        var motivoCancelamento = new MotivoCancelamentoInput(motivoAte255Chars);
+        var agendamentoId = 1L;
+
+        mockMvc.perform(patch(BASE_URL+"/{agendamentoId}/cancelamento", agendamentoId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(motivoCancelamento)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.idAgendamento").value(agendamentoId))
+                .andExpect(jsonPath("$.pacienteNome").exists())
+                .andExpect(jsonPath("$.profissionalNome").exists())
+                .andExpect(jsonPath("$.dataConsulta").exists())
+                .andExpect(jsonPath("$.status").value(CANCELADO.name()));
+
+        var listaAgendamentos = mockMvc.perform(get(BASE_URL))
+                .andExpect(status().isOk())
+                .andReturn();
+        var responseBodyList = listaAgendamentos.getResponse().getContentAsString();
+        AgendamentoOutput[] agendamentos = mapper.readValue(responseBodyList, AgendamentoOutput[].class);
+
+        var agendamentoCancelado = Arrays.stream(agendamentos)
+                .filter(agendamento -> agendamento.idAgendamento().equals(agendamentoId))
+                .findFirst()
+                .orElseThrow(()-> new AssertionError("Agendamento nao encontrado"));
+
+        assertEquals(CANCELADO, agendamentoCancelado.status());
+
+    }
+
+    @Test
+    @Transactional
+    void deveRetornarErroAoCancelarAgendamentoComMotivoMaiorQue255Caracteres() throws Exception{
+        var motivo256Chars = "x".repeat(256);
+        var motivoCancelamento = new MotivoCancelamentoInput(motivo256Chars);
+        var agendamentoId = 1L;
+
+        mockMvc.perform(patch(BASE_URL+"/{agendamentoId}/cancelamento", agendamentoId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(motivoCancelamento)))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("Requisição invalida"))
+                .andExpect(jsonPath("$.instance").value("/api/agendamentos/"+agendamentoId+"/cancelamento"))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.title").value("Requisição invalida"))
+                .andExpect(jsonPath("$.['invalid-params'][0]['reason']").value("Motivo cancelamento deve ter ate 255 caracteres"))
+                .andExpect(jsonPath("$.['invalid-params'][0]['name']").value("motivo"))
+                .andExpect(jsonPath("$.['invalid-params']").value(hasSize(1)))
+                .andExpect(jsonPath("$.timestamp").exists());
+
+        var listaAgendamentos = mockMvc.perform(get(BASE_URL))
+                .andExpect(status().isOk())
+                .andReturn();
+        var responseBodyList = listaAgendamentos.getResponse().getContentAsString();
+        AgendamentoOutput[] agendamentos = mapper.readValue(responseBodyList, AgendamentoOutput[].class);
+
+        var agendamentoRetornado = Arrays.stream(agendamentos)
+                .filter(agendamento -> agendamento.idAgendamento().equals(agendamentoId))
+                .findFirst()
+                .orElseThrow(()-> new AssertionError("Agendamento nao encontrado"));
+
+        assertEquals(AGENDADO, agendamentoRetornado.status());
+
+    }
+
+    @Test
+    @Transactional
     void deveRetornarErroAoCancelarAgendamentoComMotivoVazio() throws Exception {
         var agendamentoId = 1L;
         var motivoCancelamento = new MotivoCancelamentoInput("");

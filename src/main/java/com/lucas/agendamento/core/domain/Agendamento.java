@@ -11,9 +11,9 @@ import static com.lucas.agendamento.core.domain.StatusAgendamento.CANCELADO;
 
 @Getter
 public class Agendamento {
-    private Long id;
-    private Paciente paciente;
-    private Profissional profissional;
+    private final Long id;
+    private final Paciente paciente;
+    private final Profissional profissional;
     private LocalDateTime dataAgendamento;
     private TipoAtendimento tipo;
     private StatusAgendamento status;
