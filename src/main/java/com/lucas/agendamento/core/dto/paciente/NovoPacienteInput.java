@@ -9,5 +9,5 @@ public record NovoPacienteInput(@Schema(description = "Nome completo do paciente
                                 @Schema(description = "Telefone para contato", example = "(81)3333-3333")
                                 @NotBlank @Length(min = 8, max = 15) String telefone,
                                 @Schema(description = "Número da carteirinha do convênio", example = "123456789")
-                                String carteirinhaId) {
+                                @Length(max = 50) String carteirinhaId) {
 }

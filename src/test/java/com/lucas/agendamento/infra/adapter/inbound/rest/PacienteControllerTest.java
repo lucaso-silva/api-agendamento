@@ -137,4 +137,47 @@ class PacienteControllerTest {
                 .andExpect(jsonPath("$.['invalid-params']").value(hasSize(1)))
                 .andExpect(jsonPath("$.timestamp").exists());
     }
+
+    @Test
+    @Transactional
+    void deveCriarPacienteComCarteirinhaNaoCadastradaDe50Caracteres() throws Exception{
+        var carteirinhaId = "12345".repeat(10);
+        var nomePaciente = "Maria Santos";
+        var novoPacienteInput = new NovoPacienteInput(nomePaciente,
+                "(11)1111-1111",
+                carteirinhaId);
+
+        mockMvc.perform(post(BASE_URL)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(novoPacienteInput)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").exists())
+                .andExpect(jsonPath("$.nome").value(novoPacienteInput.nome()));
+
+    }
+
+    @Test
+    @Transactional
+    void deveRetornarErroComIdCarteirinhaMaiorQue50Caracteres() throws Exception{
+        var carteirinhaId = "0" + "12345".repeat(10);
+        var nomePaciente = "Maria Santos";
+        var novoPacienteInput = new NovoPacienteInput(nomePaciente,
+                "(11)1111-1111",
+                carteirinhaId);
+
+        mockMvc.perform(post(BASE_URL)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(novoPacienteInput)))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("Requisição invalida"))
+                .andExpect(jsonPath("$.instance").value("/api/pacientes"))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.title").value("Requisição invalida"))
+                .andExpect(jsonPath("$.['invalid-params'][0]['reason']").value("length must be between 0 and 50"))
+                .andExpect(jsonPath("$.['invalid-params'][0]['name']").value("carteirinhaId"))
+                .andExpect(jsonPath("$.['invalid-params']").value(hasSize(1)))
+                .andExpect(jsonPath("$.timestamp").exists());
+
+    }
 }
