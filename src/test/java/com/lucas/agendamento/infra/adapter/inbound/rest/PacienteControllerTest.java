@@ -19,12 +19,12 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.util.Arrays;
 
+import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -88,5 +88,53 @@ class PacienteControllerTest {
                 ()-> assertEquals(output.id(), pacienteCriado.id()),
                 ()-> assertEquals(output.nome(), pacienteCriado.nome())
         );
+    }
+
+    @Test
+    @Transactional
+    void deveRetornarErroComNomePacienteMaiorQue255Caracteres() throws Exception{
+        var pacienteNome = "x".repeat(256);
+        var telefone = "1".repeat(15);
+        var novoPacienteInput = new NovoPacienteInput(pacienteNome,
+                telefone,
+                null);
+
+        mockMvc.perform(post(BASE_URL)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(novoPacienteInput)))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("Requisição invalida"))
+                .andExpect(jsonPath("$.instance").value("/api/pacientes"))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.title").value("Requisição invalida"))
+                .andExpect(jsonPath("$.['invalid-params'][0]['reason']").value("length must be between 3 and 255"))
+                .andExpect(jsonPath("$.['invalid-params'][0]['name']").value("nome"))
+                .andExpect(jsonPath("$.['invalid-params']").value(hasSize(1)))
+                .andExpect(jsonPath("$.timestamp").exists());
+    }
+
+    @Test
+    @Transactional
+    void deveRetornarErroComTelefoneMaiorQue15Caracteres() throws Exception{
+        var pacienteNome = "x".repeat(255);
+        var telefone = "1".repeat(16);
+        var novoPacienteInput = new NovoPacienteInput(pacienteNome,
+                telefone,
+                null);
+
+        mockMvc.perform(post(BASE_URL)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(novoPacienteInput)))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("Requisição invalida"))
+                .andExpect(jsonPath("$.instance").value("/api/pacientes"))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.title").value("Requisição invalida"))
+                .andExpect(jsonPath("$.['invalid-params'][0]['reason']").value("length must be between 8 and 15"))
+                .andExpect(jsonPath("$.['invalid-params'][0]['name']").value("telefone"))
+                .andExpect(jsonPath("$.['invalid-params']").value(hasSize(1)))
+                .andExpect(jsonPath("$.timestamp").exists());
     }
 }
